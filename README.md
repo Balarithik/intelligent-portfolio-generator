@@ -255,6 +255,8 @@ The sample values are in `portfolio-generator/.env.example`.
 
 `GEMINI_API_KEY` is optional for local use. If it is missing or Gemini cannot be reached, the backend falls back to heuristic resume parsing and simple bullet formatting. AI output quality and availability will therefore be reduced without a working API key.
 
+Gemini requests have a 30-second timeout and do not retry, keeping slow AI calls below the Gunicorn worker timeout. Resume parsing falls back to the heuristic parser if Gemini times out.
+
 The current backend reads `GEMINI_MODEL` from Django settings. The configured sample model is `gemini-3.8-flash`; confirm model availability and quota for your Google AI project before a production release. See the [official Gemini model list](https://ai.google.dev/gemini-api/docs/models).
 
 **Frontend environment note:** `VITE_API_BASE_URL` is a Vite build-time variable. For a Render Static Site, define it in that service's environment settings before the build. The application-root `.env` file is primarily read by Django; the local frontend uses the Vite proxy and defaults to `/api`.

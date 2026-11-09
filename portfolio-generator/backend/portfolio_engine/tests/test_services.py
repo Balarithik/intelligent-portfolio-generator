@@ -2,11 +2,12 @@ import json
 from unittest.mock import MagicMock, patch
 
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.test import TestCase
+from django.test import TestCase, override_settings
 
 from portfolio_engine.services import (
     enhance_description,
     extract_resume_text,
+    get_genai_client,
     parse_resume_text,
 )
 
@@ -21,6 +22,29 @@ class ServicesTestCase(TestCase):
     def test_enhance_description_empty_returns_empty(self):
         self.assertEqual(enhance_description("", "Frontend Engineer"), "")
         self.assertEqual(enhance_description("   ", "Frontend Engineer"), "")
+
+    @override_settings(GEMINI_API_KEY='test-api-key')
+    @patch('google.genai.Client')
+    def test_genai_client_bounds_request_time_and_disables_retries(self, mock_client):
+        client = get_genai_client()
+
+        http_options = mock_client.call_args.kwargs['http_options']
+        self.assertIs(client, mock_client.return_value)
+        self.assertEqual(http_options.timeout, 30_000)
+        self.assertEqual(http_options.retry_options.attempts, 1)
+
+    @patch('portfolio_engine.services.get_genai_client')
+    def test_gemini_timeout_falls_back_to_heuristic_parser(self, mock_get_client):
+        mock_client = MagicMock()
+        mock_client.models.generate_content.side_effect = TimeoutError
+        mock_get_client.return_value = mock_client
+
+        with self.assertLogs('portfolio_engine.services', level='ERROR'):
+            parsed = parse_resume_text('Jordan Hayes\nSoftware Engineer\nSkills\nPython')
+
+        self.assertEqual(parsed['profile']['name'], 'Jordan Hayes')
+        self.assertEqual(parsed['profile']['target_role'], 'Software Engineer')
+        self.assertEqual(parsed['skills'], ['Python'])
 
     @patch('portfolio_engine.services.get_genai_client')
     def test_mocked_gemini_parse_resume_success(self, mock_get_client):
@@ -171,4 +195,3 @@ class ServicesTestCase(TestCase):
         uploaded_file = SimpleUploadedFile('resume.doc', b'legacy format')
         with self.assertRaisesMessage(ValueError, 'Unsupported file type'):
             extract_resume_text(uploaded_file)
-

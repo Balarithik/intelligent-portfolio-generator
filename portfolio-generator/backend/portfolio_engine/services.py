@@ -96,7 +96,15 @@ def get_genai_client():
         return None
     try:
         from google import genai
-        return genai.Client(api_key=api_key)
+        from google.genai import types
+
+        return genai.Client(
+            api_key=api_key,
+            http_options=types.HttpOptions(
+                timeout=30_000,
+                retry_options=types.HttpRetryOptions(attempts=1),
+            ),
+        )
     except Exception as e:
         logger.warning(f"Failed to initialize google-genai client: {e}")
         return None
@@ -460,4 +468,3 @@ def _known_location_phrases(source: str) -> set[str]:
         for location in KNOWN_LOCATION_PHRASES
         if f' {_normalized_text(location)} ' in f' {normalized_source} '
     }
-
